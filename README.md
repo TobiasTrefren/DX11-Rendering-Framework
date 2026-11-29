@@ -1,18 +1,49 @@
-# DirectX 11 Rendering Framework
+# NULLFACE Renderer
 
-Modular C++20 / Direct3D 11 framework: Application lifecycle, Win32 window modes, multi-monitor management, JSON settings, renderer (flip-model swap chain, MSAA, device-loss recovery), batched 2D drawing, DirectWrite/Direct2D glyph-atlas text, WIC textures, shaders, camera, WorldToScreen, animation, performance monitoring, logging, and an interactive demo.
+A small native C++20 DirectX 11 application: a Win32 window, a renderer with basic drawing primitives and text, a lightweight object list, and the animated NULLFACE logo, all on a black background.
 
-## Build (Windows, Visual Studio 2022)
+## Files
 
+| File | Purpose |
+|---|---|
+| `Project/Main.cpp` | Startup, demo content, keyboard controls, render loop, cleanup |
+| `Project/Window.h/.cpp` | Win32 window, monitor detection/switching, borderless fullscreen / windowed, DPI, resize |
+| `Project/Draw.h/.cpp` | D3D11 device + flip-model swap chain; Direct2D/DirectWrite drawing (shapes, text, images, custom fonts) |
+| `Project/Objects.h/.cpp` | Add / find / update / remove / hide drawable objects; `DrawObjects()` |
+| `Project/Settings.h` | All preferences in one struct (monitor, fullscreen, size, VSync, FPS limit, colors, font, logo) |
+| `Project/Logo.h/.cpp` | Animated NULLFACE logo, vector data embedded from the nullface.dev splash |
+
+There are no shader or asset files. Direct2D draws on the Direct3D 11 swap chain, so no custom shaders are needed, and the logo is embedded vector geometry. The build produces a single `.exe` (static CRT). An optional `.ttf`/`.otf` placed next to the exe or in a `Fonts` folder is loaded at startup.
+
+## Build
+
+Open `Nullface.sln` in Visual Studio 2022 (Desktop development with C++, Windows 10/11 SDK), pick **Debug|x64** or **Release|x64**, and build. The output goes to `bin\Debug\` or `bin\Release\`.
+
+From a Developer Command Prompt:
 ```
-cmake -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release
-build\Release\DX11Demo.exe
-build\Release\Tests.exe
+msbuild Nullface.sln /p:Configuration=Release /p:Platform=x64
 ```
 
-Press **F1** in the demo for controls (monitor switching, window modes, fonts, VSync, MSAA, ...).
+## Using it
+
+```cpp
+g_settings.monitorIndex = 1;      // any Settings field...
+g_settings.fullscreen = false;
+ApplySettings();                  // ...then apply (window and font changes)
+
+ObjectId id = g_objects.Add({ .type = ObjectType::FilledCircle, .x = 100, .y = 100, .radius = 20,
+                              .color = Color::Hex(0x00B4FF, 0.8f) });
+g_objects.Find(id)->x += 5;       // update
+g_objects.SetVisible(id, false);  // hide
+g_objects.Remove(id);
+```
+
+Drawing directly in the render loop: `g_draw.FillRoundedRect(x, y, w, h, radius, color)`, `g_draw.Text(L"Hi", x, y, color, { .family = L"Consolas", .size = 24, .weight = 700 })`, and so on. All coordinates are DIPs.
+
+## Demo controls
+
+F11 fullscreen/windowed · M next monitor · V VSync · L logo on/off · Space replay logo · Up/Down logo size · F font family · +/- font size · B bold · Esc quit
 
 ## Status
 
-The platform-independent modules (math, color, JSON/settings, logger, timer, animation, projection) were compiled and their tests passed on macOS. The Win32/D3D11/D2D/DirectWrite code was only syntax-checked against MinGW-w64 headers; it has **not yet been compiled with MSVC or run**.
+The code was syntax-checked against Windows SDK–equivalent (MinGW-w64) headers on macOS. It has not yet been compiled with MSVC or run.

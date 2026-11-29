@@ -1,5 +1,4 @@
-build/
-out/
+bin/
+obj/
 .vs/
 *.user
-Logs/
