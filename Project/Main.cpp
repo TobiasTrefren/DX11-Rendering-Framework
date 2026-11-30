@@ -4,6 +4,8 @@
 //   F11       fullscreen / windowed        M      next monitor
 //   V         VSync on/off                 L      logo on/off
 //   Space     replay the logo animation    Up/Dn  logo size
+//   G         logo glitch on/off           [ ]    glitch size
+//   T         logo mouse tilt on/off
 //   F         next font family             +/-    font size
 //   B         bold on/off                  Esc    quit
 // Any .ttf/.otf next to the executable (or in a "Fonts" folder) is loaded and
@@ -157,6 +159,10 @@ namespace
         case VK_SPACE: g_logo.Restart(); return;
         case VK_UP: s.logoWidth = s.logoHeight = std::min(s.logoWidth + 20.0f, 600.0f); return;
         case VK_DOWN: s.logoWidth = s.logoHeight = std::max(s.logoWidth - 20.0f, 40.0f); return;
+        case 'G': s.logoGlitch = !s.logoGlitch; return;
+        case VK_OEM_4: s.logoGlitchSize = std::max(s.logoGlitchSize - 1.0f, 0.0f); return;  // [
+        case VK_OEM_6: s.logoGlitchSize = std::min(s.logoGlitchSize + 1.0f, 40.0f); return; // ]
+        case 'T': s.logoTilt = !s.logoTilt; return;
         case 'F': g_fontIndex = (g_fontIndex + 1) % g_fontFamilies.size(); s.fontFamily = g_fontFamilies[g_fontIndex]; break;
         case VK_OEM_PLUS: case VK_ADD: s.fontSize = std::min(s.fontSize + 2.0f, 72.0f); break;
         case VK_OEM_MINUS: case VK_SUBTRACT: s.fontSize = std::max(s.fontSize - 2.0f, 8.0f); break;

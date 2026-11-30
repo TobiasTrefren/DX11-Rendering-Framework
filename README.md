@@ -38,11 +38,21 @@ g_objects.SetVisible(id, false);  // hide
 g_objects.Remove(id);
 ```
 
+The logo and its glitch are plain `Settings` fields too, read every frame (no `ApplySettings()` needed):
+
+```cpp
+g_settings.logoWidth = g_settings.logoHeight = 320;  // size (DIPs); logoX / logoY / logoCentered place it
+g_settings.logoGlitchSize = 8;                       // how far the glitch slices jump (DIPs)
+g_settings.logoGlitchInterval = 3;                   // seconds between glitches
+g_settings.logoGlitch = false;                       // or switch the glitch off
+g_settings.logoTilt = true;                          // lean towards the mouse cursor, as on the site
+```
+
 Drawing directly in the render loop: `g_draw.FillRoundedRect(x, y, w, h, radius, color)`, `g_draw.Text(L"Hi", x, y, color, { .family = L"Consolas", .size = 24, .weight = 700 })`, and so on. All coordinates are DIPs.
 
 ## Demo controls
 
-F11 fullscreen/windowed · M next monitor · V VSync · L logo on/off · Space replay logo · Up/Down logo size · F font family · +/- font size · B bold · Esc quit
+F11 fullscreen/windowed · M next monitor · V VSync · L logo on/off · Space replay logo · Up/Down logo size · G glitch on/off · [ ] glitch size · T mouse tilt · F font family · +/- font size · B bold · Esc quit
 
 ## Status
 

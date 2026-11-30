@@ -25,11 +25,10 @@ namespace
         "M387 675 L450 727 C454 730 455 733 457 737 L512 880 L428 800 C424 796 422 792 420 787 Z";
     constexpr float kSeamX = 627.0f, kSeamTop = 214.0f, kSeamBottom = 975.0f; // "M627 214 V975"
 
-    constexpr std::uint32_t kBlue = 0x00B4FF, kRed = 0xF2555A, kBracket = 0x2E2E33, kCaption = 0x63636B;
+    constexpr std::uint32_t kBlue = 0x00B4FF, kBracket = 0x2E2E33, kCaption = 0x63636B;
 
     // Hero layout, in CSS pixels of the site's 440 px box. The SVG fills the box inset by 6%.
     constexpr float kCssBox = 440.0f, kInset = 0.06f;
-    constexpr float kUnitsPerCss = kViewSize / (kCssBox * (1.0f - 2.0f * kInset)); // viewBox units per CSS px
     constexpr float kCssPerspective = 900.0f, kCssFloat = 6.0f;
     constexpr float kCssBracket = 16.0f;
     constexpr float kCssCaptionInset = 24.0f, kCssCaptionGap = 12.0f, kCssCaptionLine = 16.0f, kCssCaptionSize = 11.0f;
@@ -50,10 +49,13 @@ namespace
         { 32.0f, 0.0676f }, { 24.0f, 0.0886f }, { 16.0f, 0.1105f }, { 8.0f, 0.1305f },
     };
 
-    // nf-glitch slices: top/bottom as fractions of the box height (clip-path: inset), shift in CSS px.
+    // nf-glitch slices: top/bottom as fractions of the box height (clip-path: inset), and the
+    // sideways shift in the site's pixels. Settings::logoGlitchSize sets what the largest (4) becomes.
     constexpr struct { float top, bottom, shift; } kGlitch[] = {
         { 0.18f, 0.36f, -3.0f }, { 0.52f, 0.70f, 4.0f }, { 0.06f, 0.18f, -2.0f }, { 0.70f, 0.88f, 3.0f },
     };
+    constexpr float kGlitchMaxShift = 4.0f;
+    constexpr double kGlitchBurst = 0.392; // seconds a burst lasts: three slices of 0.112 s and one of 0.056 s
 
     // ---- Timeline (seconds since the logo appeared) -------------------------------------
 
@@ -116,36 +118,39 @@ namespace
         return t < 2.6 ? 1.0f : static_cast<float>(std::min(std::fmod(t - 2.6, 4.8) / 2.4, 1.0));
     }
 
-    // nf-glitch (5.6 s cycle, step-end): the four slices flash during the last 7% of a cycle.
-    // The blue layer starts at 3.6 s; the red one plays the cycle backwards from 3.65 s, so it
-    // fires first and then again right after every blue burst. Returns a kGlitch index or -1.
-    int GlitchSlice(double t, bool red)
+    // nf-glitch (step-end): once per `interval` (5.6 s on the site) the four slices flash one after
+    // another. The first layer starts its cycle at 3.6 s and bursts at the end of it; the second
+    // plays the cycle backwards from 3.65 s, so it bursts first and then again right after every
+    // burst of the first. Returns a kGlitch index, or -1 between bursts.
+    int GlitchSlice(double t, bool second, double interval)
     {
-        const double start = red ? 3.65 : 3.6;
+        const double start = second ? 3.65 : 3.6;
         if (t < start)
             return -1;
-        double p = std::fmod(t - start, 5.6) / 5.6;
-        if (red)
-            p = 1.0 - p;
-        return p >= 0.99 ? 3 : p >= 0.97 ? 2 : p >= 0.95 ? 1 : p >= 0.93 ? 0 : -1;
+        const double phase = std::fmod(t - start, interval);
+        if (second)
+            return phase >= kGlitchBurst ? -1 : phase >= 0.28 ? 0 : phase >= 0.168 ? 1 : phase >= 0.056 ? 2 : 3;
+        const double into = phase - (interval - kGlitchBurst);
+        return into < 0.0 ? -1 : into < 0.112 ? 0 : into < 0.224 ? 1 : into < 0.336 ? 2 : 3;
     }
 
-    // nf-jolt (same cycle as the blue glitch): a sideways shift in CSS px and a skew in degrees.
-    void Jolt(double t, float& shift, float& skew)
+    // nf-jolt (during the first layer's burst): the whole mask jumps sideways, by `shift` of the
+    // site's pixels, and leans by `skew` degrees.
+    void Jolt(double t, double interval, float& shift, float& skew)
     {
         shift = skew = 0.0f;
         if (t < 3.6)
             return;
-        const double p = std::fmod(t - 3.6, 5.6) / 5.6;
-        if (p >= 0.98) { shift = 1.0f; skew = 2.0f; }
-        else if (p >= 0.97) { /* back at rest for one step */ }
-        else if (p >= 0.95) { shift = -3.0f; }
-        else if (p >= 0.93) { shift = 2.0f; skew = -3.0f; }
+        const double into = std::fmod(t - 3.6, interval) - (interval - kGlitchBurst);
+        if (into >= 0.28) { shift = 1.0f; skew = 2.0f; }
+        else if (into >= 0.224) { /* back at rest for one step */ }
+        else if (into >= 0.112) { shift = -3.0f; }
+        else if (into >= 0.0) { shift = 2.0f; skew = -3.0f; }
     }
 
     // The site's 3D tilt as one perspective matrix for DrawBitmap (row vectors, x' = X / W):
     // CSS perspective(depth) on the box, and translateY(bob) rotateX(tiltX) rotateY(tiltY) on
-    // the mask, both about the box centre (cx, cy). Angles are in degrees.
+    // the mask, both about the point (cx, cy). Angles are in degrees.
     D2D1_MATRIX_4X4_F TiltMatrix(float cx, float cy, float tiltX, float tiltY, float bob, float depth)
     {
         constexpr float rad = 3.14159265f / 180.0f;
@@ -338,8 +343,8 @@ void Logo::Update(float dt, const Settings& s)
     }
 
     // The tilt follows the cursor through a spring (stiffness 90, damping 18): rotateX up to 9
-    // degrees, rotateY up to 12.
-    const float targetX = -9.0f * m_pointerY, targetY = 12.0f * m_pointerX;
+    // degrees, rotateY up to 12. With logoTilt off it settles back to flat and stays there.
+    const float targetX = s.logoTilt ? -9.0f * m_pointerY : 0.0f, targetY = s.logoTilt ? 12.0f * m_pointerX : 0.0f;
     constexpr float step = 1.0f / 240.0f;
     for (float left = dt; left > 0.0f; left -= step)
     {
@@ -352,35 +357,41 @@ void Logo::Update(float dt, const Settings& s)
 }
 
 // Draws the mask (everything that tilts) in viewBox coordinates; `view` maps them to the target.
-void Logo::DrawMask(ID2D1DeviceContext* ctx, const D2D1::Matrix3x2F& view, bool ambient)
+// `glitchUnit` is how many viewBox units one of the site's pixels of glitch travel is.
+void Logo::DrawMask(ID2D1DeviceContext* ctx, const D2D1::Matrix3x2F& view, const Settings& s, float glitchUnit)
 {
     const double t = m_time;
+    const bool ambient = s.logoLoop;
     const D2D1::Matrix3x2F mirror(-1, 0, 0, 1, kMirror, 0);
 
-    // One glitch slice of the silhouette. `tint` is the faint colour it leaves on the metal.
-    auto glitch = [&](bool red, bool tint) {
-        const int slice = ambient ? GlitchSlice(t, red) : -1;
+    // One glitch slice: a horizontal strip of the silhouette in a flat colour, pushed sideways.
+    // `tint` is the faint colour it leaves on the metal itself.
+    const double interval = std::max(static_cast<double>(s.logoGlitchInterval), 0.5);
+    const float strength = std::clamp(s.logoGlitchOpacity, 0.0f, 1.0f);
+    auto glitch = [&](bool second, bool tint) {
+        const int slice = s.logoGlitch ? GlitchSlice(t, second, interval) : -1;
         if (slice < 0)
             return;
         const auto& g = kGlitch[slice];
+        const Color& color = second ? s.logoGlitchColorB : s.logoGlitchColorA;
         ctx->SetTransform(view);
         ctx->PushAxisAlignedClip({ kViewX - kViewSize, kViewY + kViewSize * g.top, kViewX + 2 * kViewSize, kViewY + kViewSize * g.bottom },
                                  D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-        m_solid->SetColor(Hex(red ? kRed : kBlue));
+        m_solid->SetColor({ color.r, color.g, color.b, 1.0f });
         if (tint)
         {
             // The site blends the slice with "screen", which only lifts the near-white metal
             // slightly towards the colour: an additive pass at a tenth of the strength.
             ctx->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_ADD);
-            m_solid->SetOpacity(0.085f);
+            m_solid->SetOpacity(0.1f * strength * color.a);
             ctx->FillGeometry(m_metal.Get(), m_solid.Get());
             ctx->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
         }
         else
         {
-            // Shifted sideways: it shows as a coloured fringe wherever it sticks out.
-            ctx->SetTransform(D2D1::Matrix3x2F::Translation(g.shift * kUnitsPerCss, 0) * view);
-            m_solid->SetOpacity(0.85f);
+            // Drawn under the mask, so it shows as a coloured fringe wherever it sticks out.
+            ctx->SetTransform(D2D1::Matrix3x2F::Translation(g.shift * glitchUnit, 0) * view);
+            m_solid->SetOpacity(strength * color.a);
             ctx->FillGeometry(m_metal.Get(), m_solid.Get());
         }
         ctx->PopAxisAlignedClip();
@@ -470,7 +481,6 @@ void Logo::Render(Draw& draw, const Settings& s)
         return;
     ID2D1DeviceContext* ctx = draw.Context();
     const double t = m_time;
-    const bool ambient = s.logoLoop;
 
     // ---- Placement: a square box (DIPs); `px` is one CSS pixel of the site's layout ----
     const float x = (s.logoCentered ? (draw.Width() - s.logoWidth) * 0.5f : s.logoX) + (s.logoWidth - size) * 0.5f;
@@ -512,12 +522,12 @@ void Logo::Render(Draw& draw, const Settings& s)
     ctx->SetTransform(D2D1::Matrix3x2F::Identity());
 
     // ---- The mask ----
-    // It is drawn into an offscreen bitmap first, because the site tilts it in 3D with a
-    // perspective, which Direct2D can only do to a bitmap. (This also isolates the glitch blending.)
+    // It is drawn into an offscreen bitmap first: that gives it one opacity as a whole, keeps the
+    // glitch blending to itself, and is the only thing Direct2D can tilt in 3D.
     float dpi = 96.0f, dpiY = 96.0f;
     ctx->GetDpi(&dpi, &dpiY);
-    const float extent = kGroupScale * size; // DIPs on screen covered by the bitmap
-    const UINT32 pixels = std::clamp(static_cast<UINT32>(std::ceil(extent * dpi / 96.0f)), 1u, ctx->GetMaximumBitmapSize());
+    const float wanted = std::ceil(kGroupScale * size * dpi / 96.0f); // pixels, one per screen pixel
+    const UINT32 pixels = static_cast<UINT32>(std::clamp(wanted, 1.0f, static_cast<float>(ctx->GetMaximumBitmapSize())));
     if (!m_group || m_group->GetPixelSize().width != pixels)
     {
         const D2D1_BITMAP_PROPERTIES1 props = D2D1::BitmapProperties1(
@@ -527,30 +537,48 @@ void Logo::Render(Draw& draw, const Settings& s)
             return;
     }
     const float groupSize = static_cast<float>(pixels) * 96.0f / dpi; // the bitmap's own size in DIPs
+    const float shrink = static_cast<float>(pixels) / wanted;         // 1, unless the logo outgrows the largest bitmap
+    const float unit = (1.0f - 2.0f * kInset) * size / kViewSize;     // DIPs on screen per viewBox unit
 
-    // viewBox units -> bitmap DIPs, with the glitch jolt (a sideways shift and skew about the centre).
+    // The glitch: logoGlitchSize is how far the widest slice travels on screen, in DIPs.
+    const float glitchScale = s.logoGlitch ? std::max(s.logoGlitchSize, 0.0f) / kGlitchMaxShift : 0.0f;
     float joltShift = 0.0f, joltSkew = 0.0f;
-    if (ambient)
-        Jolt(t, joltShift, joltSkew);
-    const float skew = std::tan(joltSkew * 3.14159265f / 180.0f);
-    const float unit = (1.0f - 2.0f * kInset) * size / kViewSize * (groupSize / extent); // DIPs per viewBox unit
+    if (s.logoGlitch)
+        Jolt(t, std::max(static_cast<double>(s.logoGlitchInterval), 0.5), joltShift, joltSkew);
+    const float skew = std::tan(std::clamp(joltSkew * glitchScale, -45.0f, 45.0f) * 3.14159265f / 180.0f);
+
+    // viewBox units -> bitmap DIPs, with the jolt (a sideways shift and skew about the centre).
     const D2D1::Matrix3x2F view =
-        D2D1::Matrix3x2F(1, 0, skew, 1, joltShift * kUnitsPerCss - kViewCenterY * skew, 0) *
-        D2D1::Matrix3x2F::Translation(-kViewCenterX, -kViewCenterY) * D2D1::Matrix3x2F::Scale(unit, unit) *
+        D2D1::Matrix3x2F(1, 0, skew, 1, joltShift * glitchScale / unit - kViewCenterY * skew, 0) *
+        D2D1::Matrix3x2F::Translation(-kViewCenterX, -kViewCenterY) * D2D1::Matrix3x2F::Scale(unit * shrink, unit * shrink) *
         D2D1::Matrix3x2F::Translation(groupSize * 0.5f, groupSize * 0.5f);
 
     ComPtr<ID2D1Image> screen;
     ctx->GetTarget(&screen);
     ctx->SetTarget(m_group.Get());
     ctx->Clear(Hex(0, 0.0f));
-    DrawMask(ctx, view, ambient);
+    DrawMask(ctx, view, s, glitchScale / unit);
     ctx->SetTarget(screen.Get());
-    ctx->SetTransform(D2D1::Matrix3x2F::Identity());
 
-    const float bob = ambient ? kCssFloat * px * Float(t) : 0.0f;
-    const D2D1_MATRIX_4X4_F tilt = TiltMatrix(cx, cy, m_tiltX, m_tiltY, bob, kCssPerspective * px);
-    const D2D1_RECT_F dest = { cx - extent * 0.5f, cy - extent * 0.5f, cx + extent * 0.5f, cy + extent * 0.5f };
-    ctx->DrawBitmap(m_group.Get(), &dest, opacity, D2D1_INTERPOLATION_MODE_LINEAR, nullptr, &tilt);
+    // Onto the screen, centred on the box. The bitmap's corner sits at the origin of its own
+    // space and a plain translation puts it in place, so the tilt matrix only has to pivot about
+    // the bitmap's centre. Without a tilt it is a straight copy, kept on whole pixels sideways.
+    const float extent = groupSize / shrink; // DIPs it covers on screen
+    const float groupX = std::round((cx - extent * 0.5f) * dpi / 96.0f) * 96.0f / dpi, groupY = cy - extent * 0.5f;
+    const float bob = s.logoLoop ? kCssFloat * px * Float(t) : 0.0f;
+    const D2D1_RECT_F dest = { 0.0f, 0.0f, extent, extent };
+    if (std::abs(m_tiltX) > 0.01f || std::abs(m_tiltY) > 0.01f)
+    {
+        const D2D1_MATRIX_4X4_F tilt = TiltMatrix(extent * 0.5f, extent * 0.5f, m_tiltX, m_tiltY, bob, kCssPerspective * px);
+        ctx->SetTransform(D2D1::Matrix3x2F::Translation(groupX, groupY));
+        ctx->DrawBitmap(m_group.Get(), &dest, opacity, D2D1_INTERPOLATION_MODE_LINEAR, nullptr, &tilt);
+    }
+    else
+    {
+        ctx->SetTransform(D2D1::Matrix3x2F::Translation(groupX, groupY + bob));
+        ctx->DrawBitmap(m_group.Get(), &dest, opacity, D2D1_INTERPOLATION_MODE_LINEAR, nullptr, nullptr);
+    }
+    ctx->SetTransform(D2D1::Matrix3x2F::Identity());
 
     // ---- Captions under the box (the site uses Geist Mono 11 px, uppercase, in grey) ----
     const TextStyle style{ .family = L"Consolas", .size = kCssCaptionSize * px, .weight = 500 };

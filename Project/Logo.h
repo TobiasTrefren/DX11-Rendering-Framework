@@ -10,10 +10,16 @@
 //   1.30-1.70 s  a soft blue glow fades in behind the logo
 //   1.40-2.10 s  the eyes flicker on (0, 1, 0.15, 1, 0.4, 1) and the two
 //                captions under the logo decode
-// Then, while Settings::logoLoop is on, the ambient loops run for good: the
-// logo floats, the eye glow breathes, a sheen and a scan line sweep across
-// every 4.8 s, and every 5.6 s it glitches (red / blue slices and a jolt).
-// The logo always tilts in 3D towards the mouse cursor, as on the site.
+// After that the logo stays on screen for good. While Settings::logoLoop is
+// on it floats, the eye glow breathes, and a sheen and a scan line sweep
+// across every 4.8 s.
+//
+// The glitch (Settings::logoGlitch...) is the site's: every 5.6 s horizontal
+// slices of the logo jump sideways in two colours while the whole mask jolts.
+// Interval, size, strength and colours are settings.
+//
+// With Settings::logoTilt the mask also leans in 3D towards the mouse cursor,
+// as on the site. It is off by default, so the logo stays where it is put.
 //
 // It is drawn in the largest square that fits logoWidth x logoHeight. The
 // site shows it 380-440 px wide; the captions are hidden when the logo is
@@ -33,7 +39,7 @@ public:
 
 private:
     bool CreateDeviceResources(Draw& draw);
-    void DrawMask(ID2D1DeviceContext* ctx, const D2D1::Matrix3x2F& view, bool ambient);
+    void DrawMask(ID2D1DeviceContext* ctx, const D2D1::Matrix3x2F& view, const Settings& settings, float glitchUnit);
 
     double m_time = 0.0;                        // seconds since the animation started
     HWND m_hwnd = nullptr;
@@ -53,5 +59,5 @@ private:
     ComPtr<ID2D1LinearGradientBrush> m_leftBrush, m_rightBrush, m_bladeBrush, m_eyeBrush, m_sheenBrush, m_scanBrush;
     ComPtr<ID2D1RadialGradientBrush> m_glowBrush;
     ComPtr<ID2D1SolidColorBrush> m_solid;
-    ComPtr<ID2D1Bitmap1> m_group;       // the mask is drawn here first, then tilted onto the screen
+    ComPtr<ID2D1Bitmap1> m_group;       // the mask is drawn here first, then placed (and tilted) on screen
 };

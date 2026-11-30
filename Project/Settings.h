@@ -47,5 +47,14 @@ struct Settings
     float logoHeight = 160.0f;
     float logoOpacity = 1.0f;
     float logoSpeed = 1.0f;        // animation speed multiplier
-    bool logoLoop = true;          // after the intro, keep the ambient effects running (float, sheen, scan line, glitch)
+    bool logoLoop = true;          // after the intro, keep the ambient effects running (float, eye glow, sheen, scan line)
+    bool logoTilt = false;         // lean in 3D towards the mouse cursor, as on the site (off: the logo stays put)
+
+    // Logo glitch: slices of the logo jump sideways in two colours while it jolts
+    bool logoGlitch = true;
+    float logoGlitchInterval = 5.6f;                  // seconds between glitches (site: 5.6)
+    float logoGlitchSize = 4.0f;                      // how far the slices jump, in DIPs (site: 4)
+    float logoGlitchOpacity = 0.85f;                  // strength of the coloured slices, 0..1 (site: 0.85)
+    Color logoGlitchColorA = Color::Hex(0x00B4FF);    // the two slice colours
+    Color logoGlitchColorB = Color::Hex(0xF2555A);
 };
