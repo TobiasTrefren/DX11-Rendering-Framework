@@ -11,7 +11,7 @@ A small native C++20 DirectX 11 application: a Win32 window, a renderer with bas
 | `Project/Draw.h/.cpp` | D3D11 device + flip-model swap chain; Direct2D/DirectWrite drawing (shapes, text, images, custom fonts) |
 | `Project/Objects.h/.cpp` | Add / find / update / remove / hide drawable objects; `DrawObjects()` |
 | `Project/Settings.h` | All preferences in one struct (monitor, fullscreen, size, VSync, FPS limit, colors, font, logo) |
-| `Project/Logo.h/.cpp` | Animated NULLFACE logo, vector data embedded from the nullface.dev splash |
+| `Project/Logo.h/.cpp` | Animated NULLFACE logo: the nullface.dev home page hero (vector data, timings and easing embedded) |
 
 There are no shader or asset files. Direct2D draws on the Direct3D 11 swap chain, so no custom shaders are needed, and the logo is embedded vector geometry. The build produces a single `.exe` (static CRT). An optional `.ttf`/`.otf` placed next to the exe or in a `Fonts` folder is loaded at startup.
 
@@ -46,4 +46,4 @@ F11 fullscreen/windowed · M next monitor · V VSync · L logo on/off · Space r
 
 ## Status
 
-The code was syntax-checked against Windows SDK–equivalent (MinGW-w64) headers on macOS. It has not yet been compiled with MSVC or run.
+The code was syntax-checked against Windows SDK–equivalent (MinGW-w64) headers. It has not yet been compiled with MSVC or run.

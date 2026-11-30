@@ -97,6 +97,7 @@ public:
     // For custom Direct2D drawing (the logo). Valid between BeginFrame and EndFrame.
     ID2D1DeviceContext* Context() const { return m_ctx.Get(); }
     ID2D1Factory1* Factory() const { return m_factory.Get(); }
+    HWND Window() const { return m_hwnd; }
     // Increments whenever the GPU device was recreated (device-dependent resources must be rebuilt).
     std::uint32_t DeviceGeneration() const { return m_generation; }
 

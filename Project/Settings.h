@@ -43,9 +43,9 @@ struct Settings
     bool logoCentered = true;      // true: centre in the window, ignoring logoX/logoY
     float logoX = 40.0f;           // top-left when not centred
     float logoY = 40.0f;
-    float logoWidth = 160.0f;
+    float logoWidth = 160.0f;      // drawn in the largest square that fits width x height
     float logoHeight = 160.0f;
     float logoOpacity = 1.0f;
     float logoSpeed = 1.0f;        // animation speed multiplier
-    bool logoLoop = true;          // replay the intro animation periodically
+    bool logoLoop = true;          // after the intro, keep the ambient effects running (float, sheen, scan line, glitch)
 };
